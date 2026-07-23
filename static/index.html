@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocuStream — Document Q&A</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F6F5F0;
+    --paper-raised: #FFFFFF;
+    --ink: #1C1B18;
+    --ink-soft: #6B6A5F;
+    --ink-faint: #9B9A8D;
+    --accent: #2F5D5A;
+    --accent-soft: #E4EDEC;
+    --line: #DEDBCF;
+    --error: #A23B2E;
+    --error-soft: #F5E6E2;
+    --radius: 4px;
+  }
+
+  * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 56px 24px 96px;
+  }
+
+  header {
+    margin-bottom: 48px;
+  }
+
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-optical-sizing: auto;
+    font-weight: 500;
+    font-size: clamp(32px, 6vw, 42px);
+    line-height: 1.1;
+    margin: 0 0 12px;
+    letter-spacing: -0.01em;
+  }
+
+  .lede {
+    color: var(--ink-soft);
+    font-size: 15px;
+    max-width: 46ch;
+    margin: 0;
+  }
+
+  .step {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+  }
+
+  .step[data-locked="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .step-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+    letter-spacing: 0.06em;
+  }
+
+  .step-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    font-size: 19px;
+    margin: 0;
+  }
+
+  .field-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  input[type="file"] {
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  input[type="text"]:focus, button:focus-visible, input[type="file"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) { background: var(--accent); }
+  button:disabled { background: var(--ink-faint); cursor: not-allowed; }
+  button:active:not(:disabled) { transform: scale(0.98); }
+
+  .status-line {
+    margin-top: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    display: none;
+  }
+  .status-line.visible { display: block; }
+
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    transform: rotate(-1deg);
+    font-weight: 500;
+  }
+
+  .stamp::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .stamp.error {
+    border-color: var(--error);
+    color: var(--error);
+    background: var(--error-soft);
+  }
+  .stamp.error::before { background: var(--error); }
+
+  .answer-box {
+    margin-top: 18px;
+    padding: 18px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--ink);
+    min-height: 40px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    display: none;
+  }
+  .answer-box.visible { display: block; }
+
+  .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 15px;
+    background: var(--accent);
+    vertical-align: text-bottom;
+    margin-left: 2px;
+    animation: blink 1s step-start infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .sources-line {
+    margin-top: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    display: none;
+  }
+  .sources-line.visible { display: block; }
+
+  .summary-grid {
+    margin-top: 18px;
+    display: none;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  .summary-grid.visible { display: block; }
+
+  .summary-row {
+    display: flex;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .summary-row:last-child { border-bottom: none; }
+
+  .summary-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    width: 130px;
+    flex-shrink: 0;
+    padding-top: 2px;
+  }
+
+  .summary-value {
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+
+  .summary-value.title { font-family: 'Fraunces', serif; font-size: 17px; }
+
+  .type-tag {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    padding: 2px 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 3px;
+  }
+
+  .entity-tag {
+    display: inline-block;
+    font-size: 13px;
+    padding: 3px 10px;
+    margin: 0 6px 6px 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+  }
+
+  .error-text { color: var(--error); font-size: 13px; margin-top: 10px; }
+
+  footer {
+    margin-top: 48px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">DocuStream</p>
+    <h1>Ask your document a question.</h1>
+    <p class="lede">Upload a PDF, ask it something, watch the answer arrive live — token by token, straight from the source.</p>
+  </header>
+
+  <section class="step" id="step-upload">
+    <div class="step-head">
+      <span class="step-num">01</span>
+      <h2 class="step-title">Ingest a document</h2>
+    </div>
+    <div class="field-row">
+      <input type="file" id="file-input" accept="application/pdf">
+      <button id="upload-btn">Upload</button>
+    </div>
+    <div class="status-line" id="upload-status"></div>
+  </section>
+
+  <section class="step" id="step-query" data-locked="true">
+    <div class="step-head">
+      <span class="step-num">02</span>
+      <h2 class="step-title">Ask a question</h2>
+    </div>
+    <div class="field-row">
+      <input type="text" id="question-input" placeholder="What is this document about?">
+      <button id="ask-btn">Ask</button>
+    </div>
+    <div class="answer-box" id="answer-box"></div>
+    <div class="sources-line" id="sources-line"></div>
+  </section>
+
+  <section class="step" id="step-summary" data-locked="true">
+    <div class="step-head">
+      <span class="step-num">03</span>
+      <h2 class="step-title">Get a structured summary</h2>
+    </div>
+    <button id="summary-btn">Summarize</button>
+    <div class="summary-grid" id="summary-grid"></div>
+  </section>
+
+  <footer>document_id will appear once a file is ingested — used for every request after</footer>
+</div>
+
+<script>
+  let documentId = null;
+
+  const uploadBtn = document.getElementById('upload-btn');
+  const fileInput = document.getElementById('file-input');
+  const uploadStatus = document.getElementById('upload-status');
+  const stepQuery = document.getElementById('step-query');
+  const stepSummary = document.getElementById('step-summary');
+
+  const askBtn = document.getElementById('ask-btn');
+  const questionInput = document.getElementById('question-input');
+  const answerBox = document.getElementById('answer-box');
+  const sourcesLine = document.getElementById('sources-line');
+
+  const summaryBtn = document.getElementById('summary-btn');
+  const summaryGrid = document.getElementById('summary-grid');
+
+  function setStatus(el, html, isError) {
+    el.innerHTML = html;
+    el.className = 'status-line visible';
+    if (isError) el.classList.add('error-text');
+  }
+
+  uploadBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) {
+      setStatus(uploadStatus, '<span class="error-text">Choose a PDF first.</span>', false);
+      return;
+    }
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = 'Ingesting…';
+    setStatus(uploadStatus, 'Extracting text, chunking, embedding…', false);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/documents', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setStatus(uploadStatus, `<span class="error-text">${data.detail || 'Ingestion failed.'}</span>`, true);
+        return;
+      }
+
+      documentId = data.document_id;
+      setStatus(
+        uploadStatus,
+        `<span class="stamp">ready</span> &nbsp; document_id: <strong>${data.document_id}</strong> &nbsp;·&nbsp; ${data.num_chunks} chunk${data.num_chunks === 1 ? '' : 's'}`,
+        false
+      );
+      stepQuery.dataset.locked = 'false';
+      stepSummary.dataset.locked = 'false';
+    } catch (err) {
+      setStatus(uploadStatus, `<span class="error-text">Network error: ${err.message}</span>`, true);
+    } finally {
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = 'Upload';
+    }
+  });
+
+  askBtn.addEventListener('click', async () => {
+    const question = questionInput.value.trim();
+    if (!question || !documentId) return;
+
+    askBtn.disabled = true;
+    askBtn.textContent = 'Streaming…';
+    answerBox.className = 'answer-box visible';
+    answerBox.innerHTML = '<span class="cursor"></span>';
+    sourcesLine.className = 'sources-line';
+
+    try {
+      const res = await fetch(`/documents/${documentId}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        answerBox.textContent = data.detail || 'Query failed.';
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let answerText = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const blocks = buffer.split('\n\n');
+        buffer = blocks.pop();
+
+        for (const block of blocks) {
+          const lines = block.split('\n');
+          const eventLine = lines.find(l => l.startsWith('event: '));
+          const dataLine = lines.find(l => l.startsWith('data: '));
+          if (!dataLine) continue;
+          const payload = dataLine.slice(6);
+
+          if (eventLine && eventLine.includes('sources')) {
+            const parsed = JSON.parse(payload);
+            sourcesLine.textContent = `chunks used: [${parsed.chunks_used.join(', ')}]  ·  ${parsed.latency_ms}ms`;
+            sourcesLine.className = 'sources-line visible';
+          } else if (eventLine && eventLine.includes('error')) {
+            const parsed = JSON.parse(payload);
+            answerText += `\n[error: ${parsed.message}]`;
+            answerBox.innerHTML = answerText;
+          } else {
+            answerText += payload;
+            answerBox.innerHTML = answerText + '<span class="cursor"></span>';
+          }
+        }
+      }
+      answerBox.innerHTML = answerText;
+    } catch (err) {
+      answerBox.textContent = `Network error: ${err.message}`;
+    } finally {
+      askBtn.disabled = false;
+      askBtn.textContent = 'Ask';
+    }
+  });
+
+  questionInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') askBtn.click();
+  });
+
+  summaryBtn.addEventListener('click', async () => {
+    if (!documentId) return;
+    summaryBtn.disabled = true;
+    summaryBtn.textContent = 'Summarizing…';
+    summaryGrid.className = 'summary-grid';
+
+    try {
+      const res = await fetch(`/documents/${documentId}/summary`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        summaryGrid.innerHTML = `<p class="error-text">${data.detail || 'Summary failed.'}</p>`;
+        summaryGrid.className = 'summary-grid visible';
+        return;
+      }
+
+      summaryGrid.innerHTML = `
+        <div class="summary-row">
+          <div class="summary-label">Title</div>
+          <div class="summary-value title">${data.title}</div>
+        </div>
+        <div class="summary-row">
+          <div class="summary-label">Type</div>
+          <div class="summary-value"><span class="type-tag">${data.document_type}</span></div>
+        </div>
+        <div class="summary-row">
+          <div class="summary-label">Key entities</div>
+          <div class="summary-value">${data.key_entities.map(e => `<span class="entity-tag">${e}</span>`).join('')}</div>
+        </div>
+        <div class="summary-row">
+          <div class="summary-label">Summary</div>
+          <div class="summary-value">${data.one_line_summary}</div>
+        </div>
+      `;
+      summaryGrid.className = 'summary-grid visible';
+    } catch (err) {
+      summaryGrid.innerHTML = `<p class="error-text">Network error: ${err.message}</p>`;
+      summaryGrid.className = 'summary-grid visible';
+    } finally {
+      summaryBtn.disabled = false;
+      summaryBtn.textContent = 'Summarize';
+    }
+  });
+</script>
+</body>
+</html>
